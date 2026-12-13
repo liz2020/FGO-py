@@ -190,6 +190,7 @@ def test_formation_confirms_auto_party_before_battle_start(kernel):
 @pytest.mark.parametrize("text", [
     "编成条件", "编 成 条 件", "編成条件", "編成條件",
     "编制限制", "編成制限", "Formation Conditions", "Formation Restrictions",
+    "助战编制条件", "助 战 编 制 条 件", "助戰編制條件",
 ])
 def test_formation_condition_dialog_is_a_restriction(detectors, text):
     d = MagicMock()
@@ -244,6 +245,7 @@ def test_post_battle_ends_friend_request_even_without_story_skip(skip_story):
     })
     namespace["time"].time.return_value = 0
     request, done = MagicMock(), MagicMock()
+    request.isLoading.return_value = done.isLoading.return_value = False
     for method in ("isMainInterface", "isInterludeList", "isBattleContinue", "isBattleFormation",
                    "isChooseFriend", "isTurnBegin"):
         getattr(request, method).return_value = False
