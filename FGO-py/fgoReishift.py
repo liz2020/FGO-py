@@ -1,8 +1,9 @@
 import cv2,numpy
 import fgoDevice
-from fgoDetect import Detect,MapNotFoundError
+from fgoDetect import Detect,MapNotFoundError,XDetect
 from fgoLogging import getLogger
 from fgoMetadata import ordealMapNodes
+from fgoQuestCatalog import _parse_i18n
 from fgoSchedule import schedule
 logger=getLogger('Reishift')
 
@@ -79,7 +80,7 @@ class Map:
         schedule.sleep(1)
         if self.hideNames:fgoDevice.device.press('\xBF')
         while cv2.pointPolygonTest(self.poly,p:=(640,360)+(v:=self.coord-self._camera()),False)<=0:self._pan(v)
-        fgoDevice.device.perform('  ',(300,300))
+        if self.hideNames:fgoDevice.device.perform('  ',(300,300))
         fgoDevice.device.touch(p)
 class OrdealMap(Map):
     hideNames=False
@@ -99,7 +100,7 @@ class OrdealMap(Map):
         raise RuntimeError(f'Free-quest list for node {self.name} did not open; check its unlock requirements')
     def _camera(self):
         while True:
-            try:camera=super()._camera()
+            try:camera=self._readCamera()
             except MapNotFoundError:
                 if self._lastCamera is None or self._cameraMisses>=2:raise
                 self._cameraMisses+=1
@@ -109,6 +110,39 @@ class OrdealMap(Map):
             self._lastCamera=camera
             self._cameraMisses=0
             return camera
+    def _readCamera(self):
+        try:return super()._camera()
+        except MapNotFoundError:
+            logger.info('Retrying map localization with quest overlays hidden')
+        fgoDevice.device.press('\xBF')
+        try:
+            camera=super()._camera()
+        finally:
+            # Normal -> icons only -> scenery only -> normal.
+            fgoDevice.device.press('\xBF')
+            schedule.sleep(.8)
+            fgoDevice.device.press('\xBF')
+            schedule.sleep(.8)
+        self._waitDisplay()
+        return camera
+    def _waitDisplay(self):
+        lang={'CN':'zh','JP':'ja'}.get(XDetect.region)
+        if lang is None:
+            raise RuntimeError(f'Map display restoration is unsupported for region {XDetect.region}')
+        prefix='-'.join(map(str,self.name[:2]))+'-'
+        names={title.partition(' / ')[0]for key,title in _parse_i18n(lang).items()if key.startswith(prefix)}
+        if not names:
+            raise RuntimeError(f'Quest labels unavailable for map {self.name[:2]}')
+        ready=0
+        for _ in range(20):
+            schedule.checkStop()
+            d=Detect(.5)
+            if d.isMainInterface()and d.isMapQuestLabelVisible(names):
+                ready+=1
+                if ready>=2:return
+            else:
+                ready=0
+        raise TimeoutError(f'Quest labels did not reappear after restoring map {self.name[:2]}')
     def _pan(self,v):
         if self._panCount>=self.MAX_PANS:
             raise RuntimeError(f'Cannot reach free-quest node {self.name} after {self.MAX_PANS} drags')

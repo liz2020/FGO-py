@@ -562,6 +562,9 @@ class Battle:
 def _advanceBattleResult(max_steps=10):
     for _ in range(max_steps):
         d=Detect(0,.3)
+        if d.isLoading():
+            schedule.sleep(.3)
+            continue
         if _dismissInterludeNotification(d):
             continue
         if d.isBattleContinue()or d.isMainInterface()or d.isBattleFormation()or d.isChooseFriend()or d.isTurnBegin():
@@ -621,6 +624,9 @@ def skipStoryAfterBattle(timeout_s=90, skip_story=True):
     while time.time()<deadline:
         schedule.checkStop()
         d=Detect(0,.3)
+        if d.isLoading():
+            schedule.sleep(.3)
+            continue
         if _dismissInterludeNotification(d):
             continue
         if d.isMainInterface()or d.isInterludeList()or d.isBattleContinue()or d.isBattleFormation()or d.isChooseFriend()or d.isTurnBegin():

@@ -113,12 +113,19 @@ to load the new force-stop endpoint.
 
 ## Automatic interludes in this fork
 
+The task dashboard screenshot preserves LDPlayer's native landscape or portrait
+aspect ratio. Tap, hold and swipe positions map proportionally to the existing
+1280x720 device-input space; automation detection still uses normalized screenshots.
+This changes remote preview/control only, not portrait-game automation support.
+
 The Web UI's **自动过幕间物语** task clears unlocked, unfinished interludes on
 the CN client. It enters through Terminal -> Chaldea Gate -> Interlude, follows
 **前往故事的舞台**, and returns through **前往幕间物语** after each segment.
 Story skipping, formation and battles reuse the existing auto-battle runner.
 Consecutive formation-condition dialogs are dismissed individually before
 auto formation and before saving the party, with a bounded retry limit.
+This includes **助战编制条件** requiring a support servant in the starting lineup;
+it triggers formation repair rather than merely dismissing the warning.
 Auto formation waits for its confirmation button and for the dialog to close
 before saving, rather than assuming either page transition completes instantly.
 Story-only interludes confirm **该任务没有战斗 / 任务开始** before entering
@@ -132,6 +139,9 @@ This transition is not classified as a victory; explicit defeat screens
 still follow the existing defeat handling. The interlude list is also a
 pre-/post-battle endpoint, so cleanup does not keep tapping the top bar or
 advancing story on the list before interlude navigation resumes.
+Post-battle cleanup waits without input on black loading transitions and
+loading-tip pages. It checks loading before OCR-based dialog handling, including
+when story skipping is disabled, and retains the existing cleanup timeout.
 Consecutive **从者资料更新** notifications are closed without opening servant
 profiles, including after story-only segments and when story skipping is disabled.
 New **幕间物语 / 已开放** notifications also select the left **关闭** button,
@@ -181,11 +191,24 @@ navigation retries at two-second polling intervals only while that banner remain
 on the original page, with at most four retries per transition.
 Use Menu -> Terminal to return directly to the chapter list.
 New chapter maps use short, slow drags followed by camera localization, with
-unique quest landmarks as a fallback when large scenery overlays obscure the
-background. Names remain visible. Ambiguous or persistently unrecognized maps stop navigation rather than tapping
+unique quest landmarks before background matching, because animated scenery can
+produce a low-error but displaced background match. Names remain visible.
+Ambiguous or persistently unrecognized maps stop navigation rather than tapping
 an estimated quest position.
 Progress-counter badges are masked out of landmark matching, including after
 their numbers change or disappear upon clearing the node.
+The Ordeal Call IV city landmark also has a variant masking its animated blue
+quest column, so the column does not prevent localization from that map position.
+If map localization still fails, navigation retries once with the map-display
+overlays hidden using the button left of Menu. The button cycles through normal,
+icons-only and scenery-only modes. From icons-only, restoration advances twice,
+waiting between presses, including when localization fails, before any recovery
+drag or quest selection.
+After a successful hidden-view read, it waits for both the normal interface and
+a known chapter quest label on two consecutive screenshots before continuing.
+Missing labels time out explicitly instead of clicking during the restore animation.
+Ordeal Call II–IV then tap the localized quest directly, without the legacy
+double Menu tap, which can select a menu item during its opening animation.
 
 The four school free quests share one map node and use distinct subquest indices.
 The fourth entry is scrolled into view and selected by its localized CN/JP title;

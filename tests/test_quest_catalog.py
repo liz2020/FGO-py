@@ -74,8 +74,10 @@ def navigation(ordeal_metadata, map_not_found_error):
     namespace = {
         "cv2": cv2, "numpy": numpy, "getLogger": logging.getLogger,
         "fgoDevice": SimpleNamespace(device=Mock()),
-        "schedule": SimpleNamespace(sleep=Mock()),
+        "schedule": SimpleNamespace(sleep=Mock(), checkStop=Mock()),
         "Detect": Mock(),
+        "XDetect": SimpleNamespace(region="CN"),
+        "_parse_i18n": Mock(return_value={"5-4-0-0": "大法庭 / 惩戒邪恶之辈"}),
         "ordealMapNodes": ordeal_metadata["ordealMapNodes"],
         "MapNotFoundError": map_not_found_error,
     }
@@ -343,6 +345,7 @@ def test_unrecognized_new_map_fails_before_navigating(detector, chapter):
     (4, "ordeal-iv-lower-map.png", (1295.75, 3324.5)),
     (4, "ordeal-iv-mid-map.png", (1284.75, 2355.25)),
     (4, "ordeal-iv-horizontal-map.png", (1240.5, 3830)),
+    (4, "ordeal-iv-city-marked-map.png", (1478.75, 2416.25)),
 ])
 def test_live_scenery_overlays_use_unique_landmarks(detector, chapter, filename, expected):
     detector.im = numpy.zeros((720, 1280, 3), dtype=numpy.uint8)
@@ -350,6 +353,153 @@ def test_live_scenery_overlays_use_unique_landmarks(detector, chapter, filename,
     detector.im[100:100 + crop.shape[0], 200:1080] = crop
     camera = detector.findMapCamera((5, chapter))
     assert numpy.linalg.norm(camera - expected) < 4
+
+
+def test_court_landmarks_override_plausible_but_displaced_background(detector, navigation):
+    detector.im = cv2.imread(str(Path(__file__).parent / "fixtures" / "ordeal-iv-court-map.png"))
+    camera = detector.findMapCamera((5, 4))
+    assert numpy.linalg.norm(camera - (1277, 813.75)) < 4
+    target = (640, 360) + navigation["place"][(5, 4, 0)].coord - camera
+    assert 625 < target[0] < 660 and 345 < target[1] < 380
+
+
+def test_hidden_overlays_recover_real_blue_marker_failure(detector):
+    fixtures = Path(__file__).parent / "fixtures"
+    detector.im = cv2.imread(str(fixtures / "ordeal-iv-overlay-visible.png"))
+    with pytest.raises(RuntimeError, match="Cannot locate chapter"):
+        detector.findMapCamera((5, 4))
+    detector.im = cv2.imread(str(fixtures / "ordeal-iv-overlay-hidden.png"))
+    assert numpy.linalg.norm(detector.findMapCamera((5, 4)) - (1195, 2635)) < 4
+
+
+def test_map_retry_restores_display_before_returning_camera(navigation, map_not_found_error):
+    camera = numpy.asarray((1195, 2635))
+    navigation["Detect"].return_value.findMapCamera.side_effect = [
+        map_not_found_error("blue marker"), camera,
+    ]
+    node = navigation["OrdealMap"]((5, 4, 7), (1365, 2826.25))
+    actions = Mock()
+    actions.attach_mock(navigation["Detect"], "detect")
+    actions.attach_mock(navigation["fgoDevice"].device.press, "press")
+    assert numpy.array_equal(node._camera(), camera)
+    assert actions.mock_calls[:7] == [
+        call.detect(1), call.detect().findMapCamera((5, 4)),
+        call.press("\xBF"),
+        call.detect(1), call.detect().findMapCamera((5, 4)),
+        call.press("\xBF"),
+        call.press("\xBF"),
+    ]
+    assert navigation["Detect"].return_value.isMapQuestLabelVisible.call_count == 2
+    navigation["fgoDevice"].device.swipe.assert_not_called()
+    navigation["fgoDevice"].device.touch.assert_not_called()
+
+
+@pytest.mark.parametrize("error", [RuntimeError("wrong map"), KeyboardInterrupt()])
+def test_hidden_camera_error_restores_display_without_tapping(navigation, map_not_found_error, error):
+    navigation["Detect"].return_value.findMapCamera.side_effect = [
+        map_not_found_error("blue marker"), error,
+    ]
+    node = navigation["OrdealMap"]((5, 4, 7), (1365, 2826.25))
+    with pytest.raises(type(error)):
+        node._camera()
+    assert navigation["fgoDevice"].device.press.call_args_list == [call("\xBF")] * 3
+    navigation["fgoDevice"].device.swipe.assert_not_called()
+    navigation["fgoDevice"].device.touch.assert_not_called()
+
+
+def test_restored_menu_without_quest_labels_does_not_allow_node_click(navigation, map_not_found_error):
+    detect = navigation["Detect"].return_value
+    detect.isMainInterface.return_value = True
+    detect.findMapCamera.side_effect = [
+        map_not_found_error("blue marker"), numpy.asarray((1195, 2635)),
+    ]
+    detect.isMapQuestLabelVisible.side_effect = [False, False, True, False, True, True]
+    detect.isQuestFreeContains.return_value = True
+    node = navigation["OrdealMap"]((5, 4, 7), (1365, 2826.25))
+    actions = Mock()
+    actions.attach_mock(detect.isMapQuestLabelVisible, "labels")
+    actions.attach_mock(navigation["fgoDevice"].device.touch, "touch")
+    node()
+    assert [action[0] for action in actions.mock_calls] == ["labels"] * 6 + ["touch"]
+    detect.isMapQuestLabelVisible.assert_called_with({"大法庭"})
+
+
+def test_three_display_modes_restore_normal_before_selecting_quest(navigation, map_not_found_error):
+    detect = navigation["Detect"].return_value
+    mode = [0]
+    device = navigation["fgoDevice"].device
+    events = []
+
+    def toggle(key):
+        assert key == "\xBF"
+        mode[0] = (mode[0] + 1) % 3
+        events.append(("mode", mode[0]))
+
+    def camera(chapter):
+        if mode[0] == 0:
+            raise map_not_found_error("blue marker")
+        assert mode[0] == 1
+        return numpy.asarray((1195, 2635))
+
+    def select(pos):
+        assert mode[0] == 0
+        events.append(("select",))
+
+    device.press.side_effect = toggle
+    device.touch.side_effect = select
+    navigation["schedule"].sleep.side_effect = lambda delay: events.append(("wait", delay))
+    detect.isMainInterface.side_effect = lambda: mode[0] == 0
+    detect.isMapQuestLabelVisible.side_effect = lambda names: mode[0] == 0
+    detect.findMapCamera.side_effect = camera
+    detect.isQuestFreeContains.return_value = True
+    navigation["OrdealMap"]((5, 4, 7), (1365, 2826.25))()
+    assert events == [
+        ("wait", 1), ("mode", 1), ("mode", 2), ("wait", .8),
+        ("mode", 0), ("wait", .8), ("select",),
+    ]
+    assert detect.isMapQuestLabelVisible.call_count == 2
+    device.perform.assert_not_called()
+
+
+def test_missing_restored_labels_times_out_without_tap_or_drag(navigation, map_not_found_error):
+    detect = navigation["Detect"].return_value
+    detect.isMainInterface.return_value = True
+    detect.isMapQuestLabelVisible.return_value = False
+    detect.findMapCamera.side_effect = [
+        map_not_found_error("blue marker"), numpy.asarray((1195, 2635)),
+    ]
+    node = navigation["OrdealMap"]((5, 4, 7), (1365, 2826.25))
+    with pytest.raises(TimeoutError, match="Quest labels did not reappear"):
+        node()
+    assert detect.isMapQuestLabelVisible.call_count == 20
+    navigation["fgoDevice"].device.touch.assert_not_called()
+    navigation["fgoDevice"].device.swipe.assert_not_called()
+
+
+def test_map_display_wait_obeys_cancellation(navigation):
+    navigation["schedule"].checkStop.side_effect = RuntimeError("cancelled")
+    node = navigation["OrdealMap"]((5, 4, 7), (1365, 2826.25))
+    with pytest.raises(RuntimeError, match="cancelled"):
+        node._waitDisplay()
+    navigation["Detect"].assert_not_called()
+    navigation["fgoDevice"].device.touch.assert_not_called()
+
+
+@pytest.mark.parametrize("color", [(0, 0, 0), (255, 170, 80), (255, 255, 255)])
+def test_city_landmark_ignores_animated_blue_column(detector, color):
+    detector.im = numpy.zeros((720, 1280, 3), dtype=numpy.uint8)
+    crop = cv2.imread(str(Path(__file__).parent / "fixtures" / "ordeal-iv-city-marked-map.png"))
+    detector.im[100:600, 200:1080] = crop
+    namespace = detector.findMapCamera.__func__.__globals__
+    landmark = namespace["mapLandmarkImg"][(5, 4, 5, 1)]
+    score, _, pos, _ = detector._loc(landmark, (200, 100, 1080, 600))
+    assert score < .22
+    x, y = numpy.asarray(pos) + (200, 100)
+    detector.im[y:y + 160, x + 65:x + 95] = color
+    changed_score, _, changed_pos, _ = detector._loc(landmark, (200, 100, 1080, 600))
+    assert changed_pos == pos
+    assert abs(changed_score - score) < 1e-5
+    assert numpy.linalg.norm(detector.findMapCamera((5, 4)) - (1478.75, 2416.25)) < 4
 
 
 @pytest.mark.parametrize("chapter,filename,expected", [
@@ -393,6 +543,7 @@ def test_conflicting_landmark_matches_reject_the_map(detector, monkeypatch):
     ("ordeal-ii-map.png", 200, 3), ("ordeal-ii-map.png", 200, 4),
     ("ordeal-iii-map.png", 100, 2), ("ordeal-iii-map.png", 100, 4),
     ("ordeal-iv-lower-map.png", 100, 2), ("ordeal-iv-lower-map.png", 100, 3),
+    ("ordeal-iv-city-marked-map.png", 100, 2), ("ordeal-iv-city-marked-map.png", 100, 3),
 ])
 def test_other_chapter_maps_do_not_produce_a_tappable_camera(detector, filename, top, chapter):
     detector.im = numpy.zeros((720, 1280, 3), dtype=numpy.uint8)
@@ -429,7 +580,8 @@ def test_brief_map_occlusion_requires_relocalization_before_any_tap(navigation, 
     before = numpy.asarray((1280, 2000))
     after = numpy.asarray((1280, 2400))
     navigation["Detect"].return_value.findMapCamera.side_effect = [
-        before, map_not_found_error("scenery overlay"), after,
+        before, map_not_found_error("scenery overlay"),
+        map_not_found_error("hidden scenery overlay"), after,
     ]
     node = navigation["OrdealMap"]((5, 4, 11), (1280, 3800))
     assert numpy.array_equal(node._camera(), before)
@@ -476,7 +628,23 @@ def test_successful_new_map_keeps_names_visible(navigation):
     detect.isQuestFreeContains.return_value = True
     navigation["OrdealMap"]((5, 4, 11), (1280, 3800))()
     navigation["fgoDevice"].device.press.assert_not_called()
+    navigation["fgoDevice"].device.perform.assert_not_called()
     assert navigation["fgoDevice"].device.touch.call_count == 1
+
+
+def test_hidden_overlay_retry_selects_node_without_toggling_menu(navigation, map_not_found_error):
+    detect = navigation["Detect"].return_value
+    detect.isMainInterface.return_value = True
+    detect.findMapCamera.side_effect = [
+        map_not_found_error("blue marker"), numpy.asarray((1195, 2635)),
+    ]
+    detect.isQuestFreeContains.return_value = True
+    navigation["OrdealMap"]((5, 4, 7), (1365, 2826.25))()
+    device = navigation["fgoDevice"].device
+    assert device.press.call_args_list == [call("\xBF")] * 3
+    device.perform.assert_not_called()
+    device.touch.assert_called_once()
+    numpy.testing.assert_allclose(device.touch.call_args.args[0], (810, 551.25))
 
 
 @pytest.mark.parametrize("index,key", [(0, "8"), (1, "4"), (2, "L")])

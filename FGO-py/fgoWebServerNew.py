@@ -381,7 +381,11 @@ async def screenshot():
             raise HTTPException(503, "Device not available")
 
     def _capture():
-        img = fgoDevice.device.screenshot()
+        device = fgoDevice.device
+        capture = getattr(device.O, "screenshot_native", device.screenshot)
+        img = capture()
+        if img is None:
+            raise HTTPException(503, "Screenshot unavailable")
         _, buf = cv2.imencode('.jpg', img, [cv2.IMWRITE_JPEG_QUALITY, 80])
         return base64.b64encode(buf.tobytes()).decode()
 

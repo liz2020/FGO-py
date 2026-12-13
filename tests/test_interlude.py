@@ -24,6 +24,9 @@ DETECTORS = {
     "locateServantUpdateCloseButton",
     "locateInterludeUnlockCloseButton",
     "locateStorySkipConfirmButton",
+    "isLoading",
+    "isBattleFormationRestriction", "locateFormationRestrictionCloseButton",
+    "isMapQuestLabelVisible",
 }
 
 
@@ -152,6 +155,7 @@ def screen(**overrides):
         "isStorySkip", "isInterludeList", "isInterludeListEnd", "isQuestListBegin",
         "isMainInterface", "isTerminal", "isBattleContinue",
         "isBattleFinished", "isSpecialDropSuspended", "isSpecialDropRainbowBox",
+        "isLoading",
     ):
         getattr(d, method).return_value = False
     for method in ("locateInterludeStart", "locateInterludeReturn", "locateInterludeEntrance", "locateStorySkipConfirmButton"):
@@ -660,6 +664,131 @@ def test_real_interlude_unlock_targets_close_not_redirect(detector):
     assert 400 < pos[0] < 480 and 530 < pos[1] < 590
 
 
+def test_real_support_starting_requirement_uses_formation_repair(detector):
+    inject_fixture(detector, "formation-support-starting", (350, 70, 930, 650))
+    assert detector.isBattleFormationRestriction()
+    close = detector.locateFormationRestrictionCloseButton()
+    assert close is not None
+    assert 600 < close[0] < 680 and 570 < close[1] < 630
+
+    class ScriptStop(Exception):
+        pass
+
+    ns = load_definitions("fgoKernel.py", {
+        "_startFormation", "_resolveFormationRestriction", "_fixFormationRestriction",
+        "_clearFormationRestrictions", "_useAutoFormation",
+    }, {
+        "logger": MagicMock(), "fgoDevice": MagicMock(), "schedule": MagicMock(),
+        "Detect": MagicMock(), "ScriptStop": ScriptStop,
+        "_dismissPreBattlePopup": MagicMock(), "_confirmBattleStart": MagicMock(),
+    })
+    prompt = screen(isAutoFormationPrompt=True)
+    prompt.locateAutoFormationConfirmButton.return_value = (929, 604)
+    decided = screen()
+    decided.locateAutoFormationConfirmButton.return_value = None
+    decided.locateFormationDecideButton.return_value = (1168, 668)
+    ns["Detect"].side_effect = [detector, prompt, decided, decided]
+    actions = MagicMock()
+    actions.attach_mock(ns["fgoDevice"].device.touch, "touch")
+    actions.attach_mock(ns["_confirmBattleStart"], "start")
+    ns["_startFormation"](detector)
+    assert actions.mock_calls == [
+        call.touch(close, 700), call.touch((929, 604)),
+        call.touch((1168, 668), 1000), call.start(),
+    ]
+    ns["_dismissPreBattlePopup"].assert_not_called()
+
+
+def test_real_loading_tips_wait_without_input(detector):
+    inject_fixture(detector, "interlude-loading-tips", (0, 0, 1280, 720))
+    assert detector.isLoading()
+
+
+@pytest.mark.parametrize("display,visible", [("visible", True), ("hidden", False), ("scenery", False)])
+def test_real_map_restore_requires_visible_quest_labels(detector, display, visible):
+    inject_fixture(detector, f"ordeal-iv-overlay-{display}", (0, 0, 1280, 720))
+    assert detector.isMapQuestLabelVisible({"色欲圈的城市", "暴食圈的要塞", "贪婪圈的要塞"}) is visible
+
+
+@pytest.mark.parametrize("brightness", [0, 20, 21])
+def test_black_loading_threshold_ignores_only_loading_corner(detector, brightness):
+    detector.im[:] = brightness
+    detector.im[650:710, 930:1000] = 255
+    detector.im[620:700, 1160:1260] = 255
+    detector.ocr = MagicMock()
+    detector.ocr.ocrArea.return_value = []
+    assert detector.isLoading() is (brightness <= 20)
+    if brightness <= 20:
+        detector.ocr.ocrArea.assert_not_called()
+
+
+@pytest.mark.parametrize("content_rect", [
+    (350, 280, 900, 340), (100, 660, 800, 700),
+])
+def test_dark_story_with_visible_text_is_not_loading(detector, content_rect):
+    x1, y1, x2, y2 = content_rect
+    detector.im[y1:y2, x1:x2] = 255
+    detector.ocr = MagicMock()
+    detector.ocr.ocrArea.return_value = ["继续"]
+    assert not detector.isLoading()
+
+
+@pytest.mark.parametrize("flow", ["_advanceBattleResult", "skipStoryAfterBattle"])
+@pytest.mark.parametrize("skip_story", [False, True])
+def test_post_battle_waits_for_loading_before_dialogs_and_resumes(flow, skip_story):
+    ticks = count(step=.1)
+    ns = load_definitions("fgoKernel.py", {flow}, {
+        "time": SimpleNamespace(time=lambda: next(ticks)), "schedule": MagicMock(),
+        "Detect": MagicMock(), "fgoDevice": MagicMock(), "logger": MagicMock(),
+        "_dismissInterludeNotification": MagicMock(return_value=False),
+        "_dismissFriendRequest": MagicMock(return_value=False), "_advanceStory": MagicMock(),
+    })
+    loading = screen(isLoading=True)
+    result = screen()
+    done = screen(isMainInterface=True)
+    ns["Detect"].side_effect = [loading, result, done]
+    kwargs = {"skip_story": skip_story} if flow == "skipStoryAfterBattle" else {}
+    ns[flow](**kwargs)
+    loading.isMainInterface.assert_not_called()
+    assert ns["_dismissInterludeNotification"].call_args_list == [call(result), call(done)]
+    if flow == "_advanceBattleResult":
+        ns["fgoDevice"].device.press.assert_called_once_with(" ")
+    elif not skip_story:
+        ns["fgoDevice"].device.perform.assert_called_once_with(" ", (700,))
+    else:
+        ns["_advanceStory"].assert_called_once_with(result)
+    ns["schedule"].sleep.assert_any_call(.3)
+
+
+def test_loading_does_not_extend_post_battle_deadline():
+    ticks = count(step=.1)
+    ns = load_definitions("fgoKernel.py", {"skipStoryAfterBattle"}, {
+        "time": SimpleNamespace(time=lambda: next(ticks)), "schedule": MagicMock(),
+        "Detect": MagicMock(), "fgoDevice": MagicMock(),
+        "_dismissInterludeNotification": MagicMock(),
+    })
+    ns["Detect"].return_value = screen(isLoading=True)
+    assert ns["skipStoryAfterBattle"](timeout_s=1) is False
+    ns["_dismissInterludeNotification"].assert_not_called()
+    ns["fgoDevice"].device.perform.assert_not_called()
+    ns["fgoDevice"].device.touch.assert_not_called()
+
+
+def test_loading_wait_propagates_cancellation():
+    class Cancelled(Exception):
+        pass
+
+    ns = load_definitions("fgoKernel.py", {"skipStoryAfterBattle"}, {
+        "time": SimpleNamespace(time=lambda: 0), "schedule": MagicMock(),
+        "Detect": MagicMock(), "fgoDevice": MagicMock(),
+    })
+    ns["Detect"].return_value = screen(isLoading=True)
+    ns["schedule"].sleep.side_effect = Cancelled()
+    with pytest.raises(Cancelled):
+        ns["skipStoryAfterBattle"]()
+    ns["fgoDevice"].device.perform.assert_not_called()
+
+
 @pytest.mark.parametrize("heading,button,found", [
     ("幕间物语 诸葛孔明的「再临的真相」 已开放！", "关闭", True),
     ("幕間物語 已開放！", "關閉", True),
@@ -754,6 +883,7 @@ def test_interlude_unlock_wait_propagates_cancellation():
     ns["schedule"].checkStop.side_effect = [None, Cancelled()]
     ns["Detect"].return_value.locateServantUpdateCloseButton.return_value = None
     ns["Detect"].return_value.locateInterludeUnlockCloseButton.return_value = (440, 562)
+    ns["Detect"].return_value.isLoading.return_value = False
     with pytest.raises(Cancelled):
         ns["skipStoryAfterBattle"]()
     ns["fgoDevice"].device.touch.assert_called_once_with((440, 562), 700)

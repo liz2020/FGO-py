@@ -160,10 +160,14 @@ class LDPlayerDevice:
     def available(self):
         return True  # If we got here, the instance is running
 
+    def screenshot_native(self):
+        """Capture the emulator's actual dimensions for web preview."""
+        return self._opengl.screenshot()
+
     def screenshot(self):
-        """Fast screenshot via LDOpenGL DLL."""
+        """Fast screenshot normalized for game detection."""
         import cv2
-        img = self._opengl.screenshot()
+        img = self.screenshot_native()
         if img is None:
             return None
         # Resize to standard 1280x720 if needed
