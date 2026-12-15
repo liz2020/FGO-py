@@ -560,6 +560,10 @@
                 <input type="checkbox" id="chkAutoBattleSkipStory" checked>
                 跳过剧情
             </label>
+            <label class="support-toggle" title="战斗中识别礼装并保守使用技能；不自动换人，未知礼装跳过">
+                <input type="checkbox" id="chkUseMasterSkills" checked>
+                自动使用御主技能
+            </label>
             <div class="form-row" style="margin-top:12px">
                 <label for="inputSupportName">助战名</label>
                 <input type="text" id="inputSupportName" placeholder="可选：OCR匹配助战/用户名">
@@ -1097,6 +1101,7 @@ async function addTaskToQueue() {
         params = {
             auto_select_support: document.getElementById('chkAutoSelectSupport').checked,
             skip_story: document.getElementById('chkAutoBattleSkipStory').checked,
+            use_master_skills: document.getElementById('chkUseMasterSkills').checked,
             timeout_s: Math.max(1, parseInt(document.getElementById('inputAutoBattleTimeout').value) || 180),
             idle_action_delay_s: Math.max(0, parseFloat(document.getElementById('inputIdleActionDelay').value) || 0),
         };
@@ -1360,6 +1365,7 @@ async function startAutoBattle() {
             const payload = {
                 auto_select_support: document.getElementById('chkAutoSelectSupport').checked,
                 skip_story: document.getElementById('chkAutoBattleSkipStory').checked,
+                use_master_skills: document.getElementById('chkUseMasterSkills').checked,
                 timeout_s: Math.max(1, parseInt(document.getElementById('inputAutoBattleTimeout').value) || 180),
                 idle_action_delay_s: Math.max(0, parseFloat(document.getElementById('inputIdleActionDelay').value) || 0)
             };

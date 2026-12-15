@@ -469,6 +469,7 @@ class TaskWorker(threading.Thread):
                     timeout_s=timeout_s,
                     idle_action_delay_s=idle_action_delay_s,
                     support_name=support_name,
+                    use_master_skills=bool(task.params.get("use_master_skills", True)),
                 )
             case "auto_interlude":
                 timeout_s = int(task.params.get("timeout_s", 180))
@@ -500,6 +501,7 @@ class TaskWorker(threading.Thread):
                         idle_action_delay_s=delay,
                         support_name=str(task.params.get("support_name", "")).strip(),
                         strict=True,
+                        use_master_skills=bool(task.params.get("use_master_skills", True)),
                     )
                     passes += 1
             case "wait":
@@ -745,6 +747,7 @@ def _run_auto_battle_sync(
     idle_action_delay_s: float = 0.5,
     support_name: str = "",
     strict: bool = False,
+    use_master_skills: bool = True,
 ):
     fgoKernel.fuse.reset()
     pre_battle = fgoKernel.skipStoryToBattle(
@@ -758,7 +761,10 @@ def _run_auto_battle_sync(
         action = "skipping story" if skip_story else "waiting"
         raise TimeoutError(f"Auto battle did not reach a battle screen after {action} within {timeout_s}s")
     if pre_battle == "battle":
-        outcome = fgoKernel.Battle(idleActionDelay=idle_action_delay_s, allowStoryCompletion=True)()
+        outcome = fgoKernel.Battle(
+            idleActionDelay=idle_action_delay_s, allowStoryCompletion=True,
+            useMasterSkills=use_master_skills,
+        )()
         if strict and outcome is False:
             raise RuntimeError("Interlude auto battle was defeated")
         if not fgoKernel.skipStoryAfterBattle(skip_story=skip_story):
@@ -778,6 +784,7 @@ def run_auto_battle(
     timeout_s: int = 180,
     idle_action_delay_s: float = 0.5,
     support_name: str = "",
+    use_master_skills: bool = True,
 ):
     """Run a one-off Battle() in a new thread. Broadcasts start/finish events."""
     global _auto_battle_active
@@ -797,6 +804,7 @@ def run_auto_battle(
                 timeout_s=timeout_s,
                 idle_action_delay_s=idle_action_delay_s,
                 support_name=support_name,
+                use_master_skills=use_master_skills,
             )
         except ScriptStop as e:
             logger.info(f"Auto battle cancelled: {e}")

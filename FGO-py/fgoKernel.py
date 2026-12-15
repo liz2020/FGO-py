@@ -22,6 +22,7 @@ __version__=VERSION
 __author__='hgjazhgj'
 import logging,numpy,pulp,random,re,time,threading
 import fgoDevice
+import fgoMasterSkill
 from itertools import permutations
 from functools import wraps
 from fgoDetect import Detect,XDetect
@@ -323,6 +324,9 @@ class Turn:
         self.stage=0
         self.stageTurn=0
         self.countDown=[[[0,0,0],[0,0,0],[0,0,0]],[0,0,0]]
+        self.useMasterSkills=True
+        self.masterCodeChecked=False
+        self.masterCode=None
     def __call__(self,turn):
         self.stage,self.stageTurn=[t:=Detect(.2).getStage(),1+self.stageTurn*(self.stage==t)]
         if turn==1:
@@ -338,6 +342,7 @@ class Turn:
         if self.stageTurn==1:Detect.cache.setupEnemyGird()
         self.enemy=[Detect.cache.getEnemyHp(i)for i in range(6)]
         self.dispatchSkill()
+        if self.useMasterSkills and not self.normalAttackOnly:self.dispatchMasterSkills()
         fgoDevice.device.perform(' ',(2100,))
         fgoDevice.device.perform(self.selectCard(),(300,300,2300,1300,6000))
     def _retryUnknownServants(self):
@@ -466,9 +471,7 @@ class Turn:
             raise RuntimeError('No identified servant candidates for command-card matching')
         color,sealed,hougu,np,resist,critical,group=Detect().getCardColor()+[i[5][1]for i in self.servant],Detect.cache.isCardSealed(),Detect.cache.isHouguReady(),[Detect.cache.getFieldServantNp(i)<100 for i in range(3)],[[1,1.7,.6][i]for i in Detect.cache.getCardResist()],[i/10 for i in Detect.cache.getCardCriticalRate()],[next(j for j,k in enumerate(self.servant)if k[0]==i)for i in Detect.cache.getCardServant(hint)]+[0,1,2]
         if self.normalAttackOnly:hougu=[False,False,False]
-        houguTargeted,houguArea,houguSupport=[[j for j in range(3)if hougu[j]and self.servant[j][0]and self.servant[j][5][0]==i]for i in range(3)]
-        houguArea=houguArea if self.stage==self.stageTotal or sum(i>0 for i in self.enemy)>1 and sum(self.enemy)>12000 else[]
-        houguTargeted=houguTargeted if self.stage==self.stageTotal or max(self.enemy)>23000+8000*len(houguArea)else[]
+        houguTargeted,houguArea,houguSupport=fgoMasterSkill.planned_hougu(self.servant,hougu,self.enemy,self.stage==self.stageTotal)
         hougu=[i+5 for i in houguSupport+houguArea+houguTargeted]
         if self.stageTurn==1 or houguTargeted or self.enemy[self.target]==0:
             self.target=numpy.argmax(self.enemy)
@@ -504,16 +507,149 @@ class Turn:
         else:fgoDevice.device.perform('\x08',(700,))
         while not Detect().isTurnBegin():pass
         Detect(.5)
+    def _waitMasterTurn(self):
+        stable=0
+        for _ in range(40):
+            detect=Detect(.25)
+            stable=stable+1 if detect.isTurnBegin()and not detect.getMasterSkillDialog()else 0
+            if stable==2:return detect
+        raise TimeoutError('Master skill did not return to the battle command screen')
+    def _openMasterPanel(self):
+        detect=Detect(.2)
+        if fgoMasterSkill.panel_open(detect.im):return detect
+        fgoDevice.device.perform('Q',(500,))
+        for _ in range(4):
+            detect=Detect(.25)
+            if fgoMasterSkill.panel_open(detect.im):return detect
+        raise RuntimeError('Master skill panel did not open')
+    def _closeMasterPanel(self):
+        detect=Detect(.2)
+        if detect.getMasterSkillDialog():
+            fgoDevice.device.touch((425,425))
+            detect=Detect(.4)
+        if fgoMasterSkill.panel_open(detect.im):
+            fgoDevice.device.perform('Q',(400,))
+        detect=self._waitMasterTurn()
+        if fgoMasterSkill.panel_open(detect.im):
+            raise RuntimeError('Master skill panel did not close')
+    def _recognizeMasterCode(self,detect):
+        self.masterCodeChecked=True
+        if XDetect.region!='CN':
+            logger.warning('Automatic master skills currently support CN only; skipping this battle')
+            return
+        icons=fgoMasterSkill.recognize_icons(detect.im)
+        self.masterCode=fgoMasterSkill.identify_code(icons)
+        if self.masterCode is None:
+            names=[]
+            for slot in range(3):
+                schedule.checkStop()
+                fgoDevice.device.hold((907+88*slot,317))
+                dialog=None
+                for _ in range(4):
+                    detect=Detect(.25)
+                    if dialog:=detect.getMasterSkillDialog():break
+                if dialog is None:
+                    logger.warning('Could not read master skill description; skipping master skills this battle')
+                    return
+                names.append(dialog['name'])
+                fgoDevice.device.touch((425,425))
+                Detect(.4)
+            self.masterCode=fgoMasterSkill.identify_code(icons,names)
+        if self.masterCode is None:
+            logger.warning('Unknown or ambiguous Mystic Code; skipping master skills this battle')
+        else:
+            logger.info(f'Mystic Code recognized: {self.masterCode["name"]}')
+    def _masterNpPlan(self):
+        fgoDevice.device.perform(' ',(900,))
+        detect=Detect(.2)
+        if detect.isTurnBegin():
+            raise RuntimeError('Could not open command cards to plan master buffs')
+        ready=detect.isHouguReady()
+        targeted,area,_=fgoMasterSkill.planned_hougu(self.servant,ready,self.enemy,self.stage==self.stageTotal)
+        fgoDevice.device.touch((1200,684),500)
+        self._waitMasterTurn()
+        return area+targeted
+    def dispatchMasterSkills(self):
+        if not self.useMasterSkills or self.normalAttackOnly:return
+        if self.masterCodeChecked and self.masterCode is None:return
+        if not self.masterCodeChecked and XDetect.region!='CN':
+            self.masterCodeChecked=True
+            logger.warning('Automatic master skills currently support CN only; skipping this battle')
+            return
+        detect=self._openMasterPanel()
+        try:
+            if not self.masterCodeChecked:self._recognizeMasterCode(detect)
+            ready=[fgoMasterSkill.icon_score(detect.im,slot,skill['icon'])<fgoMasterSkill.READY_THRESHOLD
+                   for slot,skill in enumerate(self.masterCode['skills'])]if self.masterCode else[]
+        finally:
+            self._closeMasterPanel()
+        if self.masterCode is None:return
+        slots=sorted(range(3),key=lambda slot:self.masterCode['skills'][slot]['id']not in fgoMasterSkill.CHARGE)
+        planned=None
+        for slot in slots:
+            skill=self.masterCode['skills'][slot]
+            skill_id=skill['id']
+            if skill_id not in fgoMasterSkill.SUPPORTED or not ready[slot]:
+                continue
+            detect=Detect(.2)
+            hp=[detect.getFieldServantHp(i)if self.servant[i][0]else 0 for i in range(3)]
+            self._masterLiving=[i for i in range(3)if hp[i]>0]
+            np=[detect.getFieldServantNp(i)if hp[i]>0 else 0 for i in range(3)]
+            charged=any(current and current==maximum for current,maximum in(detect.getEnemyNp(i)for i in range(6)))
+            if skill_id in fgoMasterSkill.BUFF and planned is None:
+                planned=self._masterNpPlan()if any(value>=100 for value in np)else[]
+            target=fgoMasterSkill.choose_target(skill_id,hp,np,planned or[],[s[5][1]for s in self.servant],charged)
+            if target is not None and self.castMasterSkill(slot,target):
+                if skill_id in fgoMasterSkill.CHARGE:planned=None
     def castMasterSkill(self,skill,target):
-        self.countDown[1][skill]=15
-        fgoDevice.device.perform('Q'+'WER'[skill],(300,300))
-        if t:=Detect(.4).getSkillTargetCount():fgoDevice.device.perform(['3333','2244','3234'][t-1][target],(300,))
-        while not Detect().isTurnBegin():pass
-        Detect(.5)
+        expected=self.masterCode['skills'][skill]
+        detect=self._openMasterPanel()
+        if fgoMasterSkill.icon_score(detect.im,skill,expected['icon'])>=fgoMasterSkill.READY_THRESHOLD:
+            logger.warning(f'Master skill {expected["name"]} is no longer ready')
+            self._closeMasterPanel()
+            return False
+        fgoDevice.device.perform('WER'[skill],(400,))
+        detect=Detect(.2)
+        if dialog:=detect.getMasterSkillDialog():
+            if fgoMasterSkill.normalize_name(dialog['name'])!=fgoMasterSkill.normalize_name(expected['name']):
+                self._closeMasterPanel()
+                raise RuntimeError('Master skill confirmation does not match the recognized skill')
+            logger.info(f'Using master skill {dialog["name"]}, displayed cooldown {dialog["cooldown"]}')
+            fgoDevice.device.touch((850,425))
+            detect=Detect(.4)
+        if detect.isSkillNone()or detect.isSkillCastFailed():
+            logger.warning(f'Master skill {expected["name"]} was rejected by the game')
+            fgoDevice.device.press('\x08')
+            self._closeMasterPanel()
+            return False
+        count=detect.getSkillTargetCount()
+        if target:
+            for _ in range(8):
+                if count:break
+                detect=Detect(.25)
+                count=detect.getSkillTargetCount()
+            living=self._masterLiving
+            if count!=len(living)or target-1 not in living:
+                fgoDevice.device.press('\x08')
+                self._closeMasterPanel()
+                raise RuntimeError('Master skill target layout does not match the living servants')
+            fgoDevice.device.perform(('3','24','234')[count-1][living.index(target-1)],(700,))
+        elif count:
+            fgoDevice.device.press('\x08')
+            self._closeMasterPanel()
+            raise RuntimeError('Unexpected master skill target dialog')
+        self._waitMasterTurn()
+        detect=self._openMasterPanel()
+        consumed=fgoMasterSkill.icon_score(detect.im,skill,expected['icon'])>=fgoMasterSkill.READY_THRESHOLD
+        self._closeMasterPanel()
+        if not consumed:
+            raise RuntimeError(f'Master skill {expected["name"]} did not enter cooldown; refusing to retry')
+        return True
 class Battle:
-    def __init__(self,turnClass=Turn,idleActionDelay=0.5,allowStoryCompletion=False):
+    def __init__(self,turnClass=Turn,idleActionDelay=0.5,allowStoryCompletion=False,useMasterSkills=True):
         self.turn=0
         self.turnProc=turnClass()
+        self.turnProc.useMasterSkills=useMasterSkills
         self.rainbowBox=False
         self.idleActionDelay=max(0,idleActionDelay)
         self.allowStoryCompletion=allowStoryCompletion

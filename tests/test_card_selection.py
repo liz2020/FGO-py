@@ -8,6 +8,7 @@ from unittest.mock import MagicMock, call
 
 import numpy
 import pytest
+from tests.test_master_skills import master_skills
 
 
 @pytest.fixture
@@ -24,6 +25,7 @@ def select_cards():
         "permutations": permutations,
         "fgoDevice": MagicMock(),
         "logger": MagicMock(),
+        "fgoMasterSkill": master_skills,
     }
     exec(compile(ast.Module(body=[method], type_ignores=[]), str(source), "exec"), namespace)
 
@@ -102,6 +104,7 @@ def battle_turn():
         exec(compile(ast.Module(body=methods, type_ignores=[]), str(source), "exec"), namespace)
         cls = type("Turn", (), {name: namespace[name] for name in names})
         state = cls()
+        state.useMasterSkills = False
         state.dispatchSkill = MagicMock()
         state.selectCard = MagicMock(return_value="12345")
         return state, namespace

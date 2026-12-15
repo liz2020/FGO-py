@@ -308,6 +308,12 @@ class XDetectBase(metaclass=logMeta(logger)):
     def isSkillCastFailed(self):return self._compare(self.tmpl.SKILLERROR,(504,528,776,597))
     def isSkillNone(self):return self._compare(self.tmpl.CROSS,(1070,45,1105,79))or self._compare(self.tmpl.CROSS,(1093,164,1126,196))
     def isSkillReady(self,i,j):return not self._compare(self.tmpl.STILL,(35+318*i+88*j,598,55+318*i+88*j,618),.2)
+    def getMasterSkillDialog(self):
+        if re.sub(r'\s+','',''.join(self.ocr.ocrArea(self._crop((540,157,715,203)))))!='技能使用':
+            return None
+        name=self._ocrText((310,228,720,270))
+        name=re.split(r'等级|等級|[Ll][Vv]\.?',name)[0].strip()
+        return {'name':name,'cooldown':self._ocrInt((1004,232,1059,270))}
     def isStorySkip(self):
         if self._compare(self.tmpl.STORYSKIP,(1110,0,1280,90),.08):return True
         try:
