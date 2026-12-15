@@ -114,6 +114,7 @@ class AutoBattleRequest(BaseModel):
     timeout_s: int = 180
     idle_action_delay_s: float = 0.5
     support_name: str = ""
+    use_master_skills: bool = True
 
 
 # --- REST endpoints ---
@@ -242,6 +243,7 @@ async def auto_battle(req: AutoBattleRequest | None = None):
     timeout_s = 180 if req is None else req.timeout_s
     idle_action_delay_s = 0.5 if req is None else req.idle_action_delay_s
     support_name = "" if req is None else req.support_name.strip()
+    use_master_skills = True if req is None else req.use_master_skills
     if timeout_s < 1:
         raise HTTPException(400, "timeout_s must be >= 1")
     if idle_action_delay_s < 0:
@@ -253,6 +255,7 @@ async def auto_battle(req: AutoBattleRequest | None = None):
         timeout_s=timeout_s,
         idle_action_delay_s=idle_action_delay_s,
         support_name=support_name,
+        use_master_skills=use_master_skills,
     ):
         raise HTTPException(409, "Cannot start auto battle")
     return {"ok": True}
@@ -314,20 +317,7 @@ async def input_hold(req: HoldRequest):
     if not fgoDevice.device.available:
         raise HTTPException(503, "Device not available")
 
-    def _hold():
-        import ctypes, time
-        user32 = ctypes.windll.user32
-        dev = fgoDevice.device.I
-        x = int(req.x * dev._scale_x)
-        y = int(req.y * dev._scale_y)
-        lparam = x | (y << 16)
-        user32.PostMessageW(dev._render_hwnd, dev.WM_MOUSEMOVE, 0, lparam)
-        time.sleep(0.01)
-        user32.PostMessageW(dev._render_hwnd, dev.WM_LBUTTONDOWN, dev.MK_LBUTTON, lparam)
-        time.sleep(req.duration / 1000.0)
-        user32.PostMessageW(dev._render_hwnd, dev.WM_LBUTTONUP, 0, lparam)
-
-    await asyncio.to_thread(_hold)
+    await asyncio.to_thread(fgoDevice.device.I.hold, (req.x, req.y), req.duration / 1000.0)
     return {"ok": True}
 
 

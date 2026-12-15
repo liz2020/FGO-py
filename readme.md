@@ -122,6 +122,38 @@ The Web UI's **自动过幕间物语** task clears unlocked, unfinished interlud
 the CN client. It enters through Terminal -> Chaldea Gate -> Interlude, follows
 **前往故事的舞台**, and returns through **前往幕间物语** after each segment.
 Story skipping, formation and battles reuse the existing auto-battle runner.
+The Auto Battle Settings checkbox **自动使用御主技能** controls battle-time
+Mystic Code skills for automatic battles, main-story loop battles and interludes.
+It is on by default and captured when a task is added; explicitly disabling it
+is respected. Normal-attack-only
+turns never open the master panel. Scripted `ClassicTurn` skills are unchanged.
+On the first controllable turn (including mid-battle starts), CN smart battle
+matches all three skill icons and caches the outfit for that battle. Ambiguous
+or cooling-down icons fall back to long-pressing skill descriptions and cancelling
+them; unknown names log a warning and disable master skills for that battle.
+Readiness is checked against the actual undimmed icon before each cast, and
+cooldown appearance is verified afterwards; no uniform 15-turn cooldown is assumed.
+Panel visibility is checked independently of skill readiness, excluding the
+lower frame area covered by **剩余** cooldown labels.
+Supported effects are NP charges that bring a living servant to at least 100%,
+attack/NP/color buffs for a damaging NP selected by the existing wave/HP policy
+(checking the command-card screen first), healing below the existing absolute
+6600-HP threshold, and evade/invincibility when an enemy's charge gauge is full.
+NP planning returns through the command-card screen's bottom-right **返回**
+button before opening master skills; the top-right popup-close shortcut is not
+the command-card back button.
+Order change, card shuffle, standalone critical/star-gathering/accuracy skills
+and status-dependent cleansing/cooldown reduction are intentionally skipped.
+For example, 王室品牌 currently automates 反应强化 for a planned Quick NP, but
+does not guess when 铁之专心 or 必至 would help. Chaldea, Combat, Association,
+Atlas, Polar and Decisive Battle uniforms and the catalogued event outfits use
+only these explicitly supported effects; recognizing an outfit does not imply
+automating all three skills. Other regions are logged and skipped.
+The bundled names/icon combinations and icons originate from the public
+[Atlas Academy CN export](https://api.atlasacademy.io/export/CN/nice_mystic_code.json)
+and its linked skill-icon assets; no network access is needed during a battle.
+After updating, restart the FGO-py instance and refresh its Web UI to load the
+new setting and recognition assets.
 Consecutive formation-condition dialogs are dismissed individually before
 auto formation and before saving the party, with a bounded retry limit.
 This includes **助战编制条件** requiring a support servant in the starting lineup;

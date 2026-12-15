@@ -1,0 +1,548 @@
+[
+  {
+    "id": 1,
+    "name": "魔术礼装·迦勒底",
+    "skills": [
+      {
+        "id": 980001,
+        "name": "应急处置",
+        "icon": "skill_00600.png"
+      },
+      {
+        "id": 980002,
+        "name": "瞬间强化",
+        "icon": "skill_00300.png"
+      },
+      {
+        "id": 980003,
+        "name": "紧急回避",
+        "icon": "skill_00402.png"
+      }
+    ]
+  },
+  {
+    "id": 20,
+    "name": "魔术礼装·迦勒底战斗服",
+    "skills": [
+      {
+        "id": 980004,
+        "name": "全体强化",
+        "icon": "skill_00300.png"
+      },
+      {
+        "id": 980005,
+        "name": "Gandr",
+        "icon": "skill_00508.png"
+      },
+      {
+        "id": 980006,
+        "name": "Order Change",
+        "icon": "skill_00704.png"
+      }
+    ]
+  },
+  {
+    "id": 30,
+    "name": "魔术礼装·魔术协会制服",
+    "skills": [
+      {
+        "id": 980007,
+        "name": "全体回复",
+        "icon": "skill_00600.png"
+      },
+      {
+        "id": 980008,
+        "name": "灵子转让",
+        "icon": "skill_00601.png"
+      },
+      {
+        "id": 980009,
+        "name": "洗牌",
+        "icon": "skill_00703.png"
+      }
+    ]
+  },
+  {
+    "id": 40,
+    "name": "魔术礼装·阿特拉斯院制服",
+    "skills": [
+      {
+        "id": 980010,
+        "name": "欧西里斯之尘",
+        "icon": "skill_00403.png"
+      },
+      {
+        "id": 980011,
+        "name": "伊西斯之雨",
+        "icon": "skill_00608.png"
+      },
+      {
+        "id": 980012,
+        "name": "梅杰德之眼",
+        "icon": "skill_00609.png"
+      }
+    ]
+  },
+  {
+    "id": 50,
+    "name": "金色庆典",
+    "skills": [
+      {
+        "id": 980013,
+        "name": "魔力放出",
+        "icon": "skill_00306.png"
+      },
+      {
+        "id": 980014,
+        "name": "对胜利的确信",
+        "icon": "skill_00603.png"
+      },
+      {
+        "id": 980015,
+        "name": "骑士的誓言",
+        "icon": "skill_00404.png"
+      }
+    ]
+  },
+  {
+    "id": 60,
+    "name": "王室品牌",
+    "skills": [
+      {
+        "id": 980016,
+        "name": "反应强化",
+        "icon": "skill_00304.png"
+      },
+      {
+        "id": 980017,
+        "name": "铁之专心",
+        "icon": "skill_00311.png"
+      },
+      {
+        "id": 980018,
+        "name": "必至",
+        "icon": "skill_00310.png"
+      }
+    ]
+  },
+  {
+    "id": 70,
+    "name": "明亮夏日",
+    "skills": [
+      {
+        "id": 980019,
+        "name": "喧闹派对",
+        "icon": "skill_00304.png"
+      },
+      {
+        "id": 980020,
+        "name": "必杀三叉戟",
+        "icon": "skill_00312.png"
+      },
+      {
+        "id": 980021,
+        "name": "海滨小屋之沐浴",
+        "icon": "skill_00600.png"
+      }
+    ]
+  },
+  {
+    "id": 80,
+    "name": "月之海的记忆",
+    "skills": [
+      {
+        "id": 980022,
+        "name": "灵子提升",
+        "icon": "skill_00305.png"
+      },
+      {
+        "id": 980023,
+        "name": "通往完胜的布局",
+        "icon": "skill_00604.png"
+      },
+      {
+        "id": 980024,
+        "name": "惩罚",
+        "icon": "skill_00521.png"
+      }
+    ]
+  },
+  {
+    "id": 90,
+    "name": "月之背面的记忆",
+    "skills": [
+      {
+        "id": 980025,
+        "name": "灵子提升·全",
+        "icon": "skill_00305.png"
+      },
+      {
+        "id": 980026,
+        "name": "为生存的布局",
+        "icon": "skill_00411.png"
+      },
+      {
+        "id": 980027,
+        "name": "Down Slide",
+        "icon": "skill_00513.png"
+      }
+    ]
+  },
+  {
+    "id": 100,
+    "name": "2004年的碎片",
+    "skills": [
+      {
+        "id": 980028,
+        "name": "代号:F",
+        "icon": "skill_00302.png"
+      },
+      {
+        "id": 980029,
+        "name": "代号:U",
+        "icon": "skill_00308.png"
+      },
+      {
+        "id": 980030,
+        "name": "代号:H",
+        "icon": "skill_00602.png"
+      }
+    ]
+  },
+  {
+    "id": 110,
+    "name": "魔术礼装·极地用迦勒底制服",
+    "skills": [
+      {
+        "id": 980031,
+        "name": "净化回复",
+        "icon": "skill_00600.png"
+      },
+      {
+        "id": 980032,
+        "name": "幻想强化",
+        "icon": "skill_00300.png"
+      },
+      {
+        "id": 980033,
+        "name": "预测回避",
+        "icon": "skill_00402.png"
+      }
+    ]
+  },
+  {
+    "id": 120,
+    "name": "热带夏日",
+    "skills": [
+      {
+        "id": 980037,
+        "name": "蓝色飞溅",
+        "icon": "skill_00305.png"
+      },
+      {
+        "id": 980038,
+        "name": "供水",
+        "icon": "skill_00309.png"
+      },
+      {
+        "id": 980039,
+        "name": "防护油",
+        "icon": "skill_00416.png"
+      }
+    ]
+  },
+  {
+    "id": 130,
+    "name": "华美的新年",
+    "skills": [
+      {
+        "id": 980040,
+        "name": "新年初阳",
+        "icon": "skill_00302.png"
+      },
+      {
+        "id": 980041,
+        "name": "小小赠礼",
+        "icon": "skill_00601.png"
+      },
+      {
+        "id": 980042,
+        "name": "御节料理",
+        "icon": "skill_00412.png"
+      }
+    ]
+  },
+  {
+    "id": 150,
+    "name": "迦勒底船长",
+    "skills": [
+      {
+        "id": 980061,
+        "name": "过充能器",
+        "icon": "skill_00302.png"
+      },
+      {
+        "id": 980062,
+        "name": "星辰爆能",
+        "icon": "skill_00303.png"
+      },
+      {
+        "id": 980063,
+        "name": "逃生艇",
+        "icon": "skill_00402.png"
+      }
+    ]
+  },
+  {
+    "id": 160,
+    "name": "第五真说要素环境用迦勒底制服",
+    "skills": [
+      {
+        "id": 980064,
+        "name": "同时突击",
+        "icon": "skill_00306.png"
+      },
+      {
+        "id": 980065,
+        "name": "三重治疗",
+        "icon": "skill_00606.png"
+      },
+      {
+        "id": 980066,
+        "name": "魔力变换",
+        "icon": "skill_00601.png"
+      }
+    ]
+  },
+  {
+    "id": 170,
+    "name": "迦勒底探险者",
+    "skills": [
+      {
+        "id": 980067,
+        "name": "定向越野",
+        "icon": "skill_00304.png"
+      },
+      {
+        "id": 980068,
+        "name": "篝火",
+        "icon": "skill_00303.png"
+      },
+      {
+        "id": 980069,
+        "name": "求生工具",
+        "icon": "skill_00608.png"
+      }
+    ]
+  },
+  {
+    "id": 190,
+    "name": "万圣节王室成员",
+    "skills": [
+      {
+        "id": 980070,
+        "name": "闪耀的陪同",
+        "icon": "skill_00306.png"
+      },
+      {
+        "id": 980071,
+        "name": "纯洁的搭配",
+        "icon": "skill_00403.png"
+      },
+      {
+        "id": 980072,
+        "name": "幸福的再生",
+        "icon": "skill_00608.png"
+      }
+    ]
+  },
+  {
+    "id": 210,
+    "name": "决战用迦勒底制服",
+    "skills": [
+      {
+        "id": 980073,
+        "name": "决战强化",
+        "icon": "skill_00300.png"
+      },
+      {
+        "id": 980074,
+        "name": "前线回复",
+        "icon": "skill_00600.png"
+      },
+      {
+        "id": 980075,
+        "name": "Order Change",
+        "icon": "skill_00704.png"
+      }
+    ]
+  },
+  {
+    "id": 240,
+    "name": "总耶高中校服",
+    "skills": [
+      {
+        "id": 980076,
+        "name": "高级咖喱面包",
+        "icon": "skill_00306.png"
+      },
+      {
+        "id": 980077,
+        "name": "目视边界",
+        "icon": "skill_00514.png"
+      },
+      {
+        "id": 980078,
+        "name": "夕阳中的教室",
+        "icon": "skill_00608.png"
+      }
+    ]
+  },
+  {
+    "id": 260,
+    "name": "新春装束",
+    "skills": [
+      {
+        "id": 980079,
+        "name": "除灾招福",
+        "icon": "skill_00302.png"
+      },
+      {
+        "id": 980080,
+        "name": "心愿实现",
+        "icon": "skill_00313.png"
+      },
+      {
+        "id": 980081,
+        "name": "无病无灾",
+        "icon": "skill_00411.png"
+      }
+    ]
+  },
+  {
+    "id": 330,
+    "name": "夏日街头",
+    "skills": [
+      {
+        "id": 980082,
+        "name": "天空之蓝",
+        "icon": "skill_00305.png"
+      },
+      {
+        "id": 980083,
+        "name": "清风之绿",
+        "icon": "skill_00402.png"
+      },
+      {
+        "id": 980084,
+        "name": "雷电之黄",
+        "icon": "skill_00309.png"
+      }
+    ]
+  },
+  {
+    "id": 340,
+    "name": "白色圣诞节",
+    "skills": [
+      {
+        "id": 980085,
+        "name": "圣洁之光",
+        "icon": "skill_00302.png"
+      },
+      {
+        "id": 980086,
+        "name": "粉雪",
+        "icon": "skill_00600.png"
+      },
+      {
+        "id": 980087,
+        "name": "小小的礼物",
+        "icon": "skill_00603.png"
+      }
+    ]
+  },
+  {
+    "id": 360,
+    "name": "三咲高中校服",
+    "skills": [
+      {
+        "id": 980088,
+        "name": "Assemble",
+        "icon": "skill_00315.png"
+      },
+      {
+        "id": 980089,
+        "name": "Go for it",
+        "icon": "skill_00311.png"
+      },
+      {
+        "id": 980090,
+        "name": "Never give up",
+        "icon": "skill_00404.png"
+      }
+    ]
+  },
+  {
+    "id": 410,
+    "name": "冬日便装",
+    "skills": [
+      {
+        "id": 980094,
+        "name": "雪球大战",
+        "icon": "skill_00314.png"
+      },
+      {
+        "id": 980095,
+        "name": "冷酷滑冰",
+        "icon": "skill_00402.png"
+      },
+      {
+        "id": 980096,
+        "name": "热可可小憩",
+        "icon": "skill_00600.png"
+      }
+    ]
+  },
+  {
+    "id": 430,
+    "name": "浅葱的队服",
+    "skills": [
+      {
+        "id": 980097,
+        "name": "壬生浪精神",
+        "icon": "skill_00316.png"
+      },
+      {
+        "id": 980098,
+        "name": "巡逻当班",
+        "icon": "skill_00404.png"
+      },
+      {
+        "id": 980099,
+        "name": "新选饭团",
+        "icon": "skill_00600.png"
+      }
+    ]
+  },
+  {
+    "id": 440,
+    "name": "普通迦勒底制服",
+    "skills": [
+      {
+        "id": 980100,
+        "name": "応急支援",
+        "icon": "skill_00600.png"
+      },
+      {
+        "id": 980101,
+        "name": "魔力強化",
+        "icon": "skill_00300.png"
+      },
+      {
+        "id": 980102,
+        "name": "Order Change",
+        "icon": "skill_00704.png"
+      }
+    ]
+  }
+]

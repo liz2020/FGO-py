@@ -219,6 +219,18 @@ class LDPlayerDevice:
         lp_end = x2 | (y2 << 16)
         user32.PostMessageW(self._render_hwnd, self.WM_LBUTTONUP, 0, lp_end)
 
+    def hold(self, pos, duration=1.2):
+        import ctypes, time
+        user32 = ctypes.windll.user32
+        x, y = int(pos[0] * self._scale_x), int(pos[1] * self._scale_y)
+        lparam = x | (y << 16)
+        user32.PostMessageW(self._render_hwnd, self.WM_MOUSEMOVE, 0, lparam)
+        user32.PostMessageW(self._render_hwnd, self.WM_LBUTTONDOWN, self.MK_LBUTTON, lparam)
+        try:
+            time.sleep(duration)
+        finally:
+            user32.PostMessageW(self._render_hwnd, self.WM_LBUTTONUP, 0, lparam)
+
     def pinch(self):
         pass  # Not needed for FGO
 

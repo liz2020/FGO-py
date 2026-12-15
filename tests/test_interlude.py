@@ -459,6 +459,7 @@ def worker():
         "Task": SimpleNamespace, "fgoKernel": MagicMock(),
         "_report_progress": MagicMock(), "_run_auto_battle_sync": MagicMock(),
         "_parse_idle_action_delay": float,
+        "logger": MagicMock(),
     }
     exec(compile(ast.Module(body=[execute], type_ignores=[]), "fgoTaskQueue.py", "exec"), namespace)
     return namespace
@@ -476,6 +477,7 @@ def test_queue_reuses_auto_battle_until_navigation_reports_exhaustion(worker):
     worker["_run_auto_battle_sync"].assert_called_with(
         auto_select_support=True, skip_story=True, timeout_s=180,
         idle_action_delay_s=.5, support_name="player", strict=True,
+        use_master_skills=True,
     )
     worker["fgoKernel"].Battle.assert_not_called()
     worker["_report_progress"].assert_called_with(2, 2, "done", "All available interludes complete")
@@ -487,6 +489,28 @@ def test_stalled_interlude_does_not_loop_forever(worker):
         worker["_execute"](None, SimpleNamespace(type="auto_interlude", params={}))
     assert worker["_run_auto_battle_sync"].call_count == 3
     assert not any(args[2] == "done" for args, _ in worker["_report_progress"].call_args_list)
+
+
+@pytest.mark.parametrize("task_type", ["start_auto_battle", "auto_interlude"])
+@pytest.mark.parametrize("enabled", [None, False, True])
+def test_queued_master_skill_setting_reaches_battle_runner(worker, task_type, enabled):
+    worker["fgoKernel"].findNextInterlude.side_effect = [
+        {"ready": True, "entry": entry()}, {"ready": False, "entry": None},
+    ]
+    params = {} if enabled is None else {"use_master_skills": enabled}
+    worker["_execute"](None, SimpleNamespace(type=task_type, params=params))
+    assert worker["_run_auto_battle_sync"].call_args.kwargs["use_master_skills"] is (enabled is not False)
+
+
+def test_master_skill_battle_option_does_not_leak_to_next_battle():
+    ns = load_definitions("fgoTaskQueue.py", {"_run_auto_battle_sync"}, {
+        "fgoKernel": MagicMock(), "logger": MagicMock(),
+    })
+    ns["fgoKernel"].skipStoryToBattle.return_value = "battle"
+    ns["_run_auto_battle_sync"](use_master_skills=False)
+    assert ns["fgoKernel"].Battle.call_args.kwargs["useMasterSkills"] is False
+    ns["_run_auto_battle_sync"]()
+    assert ns["fgoKernel"].Battle.call_args.kwargs["useMasterSkills"] is True
 
 
 @pytest.mark.parametrize("won,cleaned,error", [
@@ -512,7 +536,7 @@ def test_interlude_runner_cleans_up_direct_story_completion_without_reporting_de
     ns["fgoKernel"].Battle.return_value.return_value = None
     ns["fgoKernel"].skipStoryAfterBattle.return_value = True
     assert ns["_run_auto_battle_sync"](strict=True) == {"pre_battle": "battle"}
-    ns["fgoKernel"].Battle.assert_called_once_with(idleActionDelay=.5, allowStoryCompletion=True)
+    ns["fgoKernel"].Battle.assert_called_once_with(idleActionDelay=.5, allowStoryCompletion=True, useMasterSkills=True)
     ns["fgoKernel"].skipStoryAfterBattle.assert_called_once_with(skip_story=True)
 
 

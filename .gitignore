@@ -8,6 +8,7 @@ temp/
 fgoTemp/
 *.pyc
 *.jpg
+!tests/fixtures/master-*.jpg
 *.7z
 *.tar.gz
 *.exe
