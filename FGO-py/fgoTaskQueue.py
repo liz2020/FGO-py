@@ -471,29 +471,33 @@ class TaskWorker(threading.Thread):
                     support_name=support_name,
                     use_master_skills=bool(task.params.get("use_master_skills", True)),
                 )
-            case "auto_interlude":
+            case "auto_interlude" | "auto_rank_up":
+                rank_up = task.type == "auto_rank_up"
+                label = "Rank-up" if rank_up else "Interlude"
+                quest_name = "rank-up quests" if rank_up else "interludes"
+                navigate = fgoKernel.findNextRankUpQuest if rank_up else fgoKernel.findNextInterlude
                 timeout_s = int(task.params.get("timeout_s", 180))
                 navigation_timeout_s = int(task.params.get("navigation_timeout_s", 60))
                 delay = _parse_idle_action_delay(task.params.get("idle_action_delay_s", 0.5))
                 if timeout_s <= 0 or navigation_timeout_s <= 0:
-                    raise ValueError("Interlude timeouts must be positive")
+                    raise ValueError(f"{label} timeouts must be positive")
                 passes = 0
                 seen = {}
                 while True:
-                    result = fgoKernel.findNextInterlude(
+                    result = navigate(
                         timeout_s=navigation_timeout_s,
                         on_progress=lambda detail: _report_progress(passes, 0, "running", detail),
                     )
                     if not result["ready"]:
-                        _report_progress(passes, passes, "done", "All available interludes complete")
+                        _report_progress(passes, passes, "done", f"All available {quest_name} complete")
                         return {"segments": passes, "exhausted": True}
                     entry = result["entry"]
                     if entry:
                         key = (entry["name"], entry["progress"])
                         seen[key] = seen.get(key, 0) + 1
                         if seen[key] > 3:
-                            raise RuntimeError(f"Interlude made no visible progress: {entry['name']}")
-                    _report_progress(passes, 0, "running", f"Auto battle: {entry['name'] if entry else 'current interlude'}")
+                            raise RuntimeError(f"{label} made no visible progress: {entry['name']}")
+                    _report_progress(passes, 0, "running", f"Auto battle: {entry['name'] if entry else 'current ' + quest_name}")
                     _run_auto_battle_sync(
                         auto_select_support=True,
                         skip_story=True,
@@ -766,10 +770,10 @@ def _run_auto_battle_sync(
             useMasterSkills=use_master_skills,
         )()
         if strict and outcome is False:
-            raise RuntimeError("Interlude auto battle was defeated")
+            raise RuntimeError("Automatic quest battle was defeated")
         if not fgoKernel.skipStoryAfterBattle(skip_story=skip_story):
             if strict:
-                raise TimeoutError("Interlude post-battle cleanup timed out")
+                raise TimeoutError("Automatic quest post-battle cleanup timed out")
             logger.warning("Auto battle did not finish post-battle story cleanup before timeout")
     else:
         logger.info("Auto battle completed without a battle screen")
