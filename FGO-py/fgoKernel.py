@@ -1013,11 +1013,22 @@ def _matchInterludeEntry(entries,name):
     return {**matches[0],'name':name}
 
 def findNextInterlude(timeout_s=60,on_progress=None):
-    """Navigate CN interludes to the existing auto-battle entry point."""
+    return _findNextServantQuest('interlude',timeout_s,on_progress)
+
+def findNextRankUpQuest(timeout_s=60,on_progress=None):
+    return _findNextServantQuest('rank_up',timeout_s,on_progress)
+
+def _findNextServantQuest(kind,timeout_s=60,on_progress=None):
+    """Navigate Chaldea Gate servant quests to the existing auto-battle entry point."""
+    if kind not in{'interlude','rank_up'}:
+        raise ValueError(f'Unsupported servant quest kind: {kind}')
+    rank_up=kind=='rank_up'
+    title='Rank-up'if rank_up else'Interlude'
+    noun='rank-up quest'if rank_up else'interlude'
     if XDetect.region!='CN':
-        raise ValueError('Automatic interlude navigation currently supports the CN client only')
+        raise ValueError(f'Automatic {noun} navigation currently supports the CN client only')
     if timeout_s<=0:
-        raise ValueError('Interlude navigation timeout must be positive')
+        raise ValueError(f'{title} navigation timeout must be positive')
     notify=on_progress if callable(on_progress)else lambda _:None
     deadline=time.monotonic()+timeout_s
     selected=None
@@ -1033,26 +1044,27 @@ def findNextInterlude(timeout_s=60,on_progress=None):
     while time.monotonic()<deadline:
         schedule.checkStop()
         d=Detect(0,.3)
+        get_entries=d.getRankUpEntries if rank_up else d.getInterludeEntries
         if _dismissInterludeNotification(d):
             continue
         if d.isApEmpty():
-            raise RuntimeError('Interlude task stopped: not enough AP; no apples will be consumed')
+            raise RuntimeError(f'{title} task stopped: not enough AP; no apples will be consumed')
         if d.isBattleDefeated():
-            raise RuntimeError('Interlude task stopped after a defeat')
+            raise RuntimeError(f'{title} task stopped after a defeat')
         if d.isTurnBegin()or d.isChooseFriend()or d.isBattleFormation()or d.isBattleFormationRestriction()or d.isAutoFormationPrompt()or d.isStorySkip():
             return {'ready':True,'entry':selected}
         if pos:=d.locateInterludeStart():
             fgoDevice.device.touch(pos,1200)
             deadline=time.monotonic()+timeout_s
             continue
-        returning=d.locateInterludeReturn()
+        returning=None if rank_up else d.locateInterludeReturn()
         if returning:
             if waiting_return or(selected and not selected['stage']):
                 continue
             if selected:
                 if time.monotonic()<stage_retry_at:
                     continue
-                entries=d.getInterludeEntries()
+                entries=get_entries()
                 if not entries:
                     continue
                 entry=_matchInterludeEntry(entries,selected['name'])
@@ -1076,51 +1088,51 @@ def findNextInterlude(timeout_s=60,on_progress=None):
             deadline=time.monotonic()+timeout_s
             continue
         waiting_return=False
-        if d.isInterludeList():
+        if (d.isRankUpList()if rank_up else d.isInterludeList()):
             if selected:
                 if time.monotonic()<retry_at or not d.isMainInterface():
                     continue
-                current=_matchInterludeEntry(d.getInterludeEntries(),selected['name'])
+                current=_matchInterludeEntry(get_entries(),selected['name'])
                 if current is None:
-                    raise RuntimeError(f"Selected interlude is no longer visible: {selected['name']}")
+                    raise RuntimeError(f"Selected {noun} is no longer visible: {selected['name']}")
                 if current['stage']!=selected['stage']:
-                    raise RuntimeError(f"Selected interlude changed before it opened: {selected['name']}")
+                    raise RuntimeError(f"Selected {noun} changed before it opened: {selected['name']}")
                 if selection_attempts>=3:
-                    raise TimeoutError(f"Interlude did not open after 3 attempts: {selected['name']}")
+                    raise TimeoutError(f"{title} did not open after 3 attempts: {selected['name']}")
                 selection_attempts+=1
                 selected=current
-                logger.warning('Interlude selection stayed on the list; retrying %s (%d/3)',selected['name'],selection_attempts)
-                notify(f"Retrying interlude selection {selection_attempts}/3: {selected['name']}")
+                logger.warning('%s selection stayed on the list; retrying %s (%d/3)',title,selected['name'],selection_attempts)
+                notify(f"Retrying {noun} selection {selection_attempts}/3: {selected['name']}")
                 fgoDevice.device.touch(selected['target'],1200)
                 retry_at=time.monotonic()+2
                 continue
             if rewind and not d.isQuestListBegin():
-                notify('Rewinding interlude list')
+                notify(f'Rewinding {noun} list')
                 fgoDevice.device.swipe((1000,180),(1000,560))
             else:
                 rewind=False
-                entries=d.getInterludeEntries()
+                entries=get_entries()
                 if entries:
                     selected=entries[0]
-                    notify(f"Opening interlude: {selected['name']}")
+                    notify(f"Opening {noun}: {selected['name']}")
                     fgoDevice.device.touch(selected['target'],1200)
                     selection_attempts=1
                     retry_at=time.monotonic()+2
                 elif d.isInterludeListEnd():
-                    notify('No unlocked unfinished interludes remain')
+                    notify(f'No unlocked unfinished {noun}s remain')
                     return {'ready':False,'entry':None}
                 else:
-                    notify('Scanning interlude list')
+                    notify(f'Scanning {noun} list')
                     fgoDevice.device.swipe((1000,560),(1000,180))
             scrolls+=1
             if scrolls>120:
-                raise RuntimeError('Interlude list could not be scanned within 120 scrolls')
+                raise RuntimeError(f'{title} list could not be scanned within 120 scrolls')
             deadline=time.monotonic()+timeout_s
             continue
-        if pos:=d.locateInterludeEntrance():
+        if pos:=(d.locateRankUpEntrance()if rank_up else d.locateInterludeEntrance()):
             if pos==entrance:
                 continue
-            notify('Opening Chaldea Gate / interlude list')
+            notify(f'Opening Chaldea Gate / {noun} list')
             fgoDevice.device.touch(pos,1200)
             entrance=pos
             deadline=time.monotonic()+timeout_s
@@ -1133,7 +1145,7 @@ def findNextInterlude(timeout_s=60,on_progress=None):
             continue
         if terminal and d.isMainInterface()and not d.isQuestListBegin():
             fgoDevice.device.swipe((1000,180),(1000,560))
-    raise TimeoutError(f'Interlude navigation did not reach a known endpoint within {timeout_s}s')
+    raise TimeoutError(f'{title} navigation did not reach a known endpoint within {timeout_s}s')
 
 def _fixFormationRestriction():
     logger.info('Formation restriction detected; clearing condition dialogs and using auto formation')

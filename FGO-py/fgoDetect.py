@@ -247,8 +247,12 @@ class XDetectBase(metaclass=logMeta(logger)):
         return None
     def isInterludeList(self):
         return '幕间物语'in re.sub(r'\s+','',''.join(self.ocr.ocrArea(self._crop((960,0,1280,85)))))
+    def isRankUpList(self):
+        return '强化任务'in re.sub(r'\s+','',''.join(self.ocr.ocrArea(self._crop((960,0,1280,85)))))
     def locateInterludeEntrance(self):
         return self._locateInterludeLabel({'幕间物语','迦勒底之门'},(650,95,1210,590))
+    def locateRankUpEntrance(self):
+        return self._locateInterludeLabel({'强化任务','迦勒底之门'},(650,95,1210,590))
     def locateInterludeReturn(self):
         return self._locateInterludeLabel({'前往幕间物语','返回幕间','返回幕间物语'},(0,80,220,190))
     def locateInterludeStart(self):
@@ -264,18 +268,23 @@ class XDetectBase(metaclass=logMeta(logger)):
         return self._locateInterludeLabel(labels,(700,510,990,610))
     def isInterludeListEnd(self):return self._isListEnd((1258,584))
     def getInterludeEntries(self):
+        return self._getServantQuestEntries(self.tmpl.INTERLUDELABEL)
+    def getRankUpEntries(self):
+        return self._getServantQuestEntries(self.tmpl.RANKUPLABEL,False)
+    def _getServantQuestEntries(self,label,story_stages=True):
         """Recognize quest rows, excluding dim locked rows and completed rewards."""
         rect=(775,95,946,590)
-        scores=cv2.matchTemplate(self._crop(rect),self.tmpl.INTERLUDELABEL[0],cv2.TM_SQDIFF_NORMED,mask=self.tmpl.INTERLUDELABEL[1])
+        scores=cv2.matchTemplate(self._crop(rect),label[0],cv2.TM_SQDIFF_NORMED,mask=label[1])
         count,_,stats,_=cv2.connectedComponentsWithStats((scores<.02).astype(numpy.uint8))
         anchors=[]
         for stat in stats[1:count]:
             top,height=int(stat[1]),int(stat[3])
             y=rect[1]+top+int(numpy.argmin(scores[top:top+height]))+9
             anchors.append((y,False))
-        for result in self.ocr.detect_and_ocr(self._crop((775,95,1120,590))):
-            if re.sub(r'\s+','',result.text)in{'前往故事的舞台','前往故事舞台'}:
-                anchors.append((95+int(numpy.mean(result.box,axis=0)[1]),True))
+        if story_stages:
+            for result in self.ocr.detect_and_ocr(self._crop((775,95,1120,590))):
+                if re.sub(r'\s+','',result.text)in{'前往故事的舞台','前往故事舞台'}:
+                    anchors.append((95+int(numpy.mean(result.box,axis=0)[1]),True))
         entries=[]
         for y,stage in sorted(anchors):
             title_y=y-(68 if stage else 28)
@@ -286,7 +295,7 @@ class XDetectBase(metaclass=logMeta(logger)):
                 continue
             name=re.sub(r'\s+','',self._ocrText(title_rect))
             if not name:
-                raise ValueError('Interlude row title could not be read')
+                raise ValueError('Servant quest row title could not be read')
             status=[re.sub(r'[\s-]+','',text)for text in self.ocr.ocrArea(self._crop((775,title_y+18,1200,min(590,y+70))))]
             if any(text in{'已获取','完成','已完成'}or any(label in text for label in('后开放','后解锁','未开放','未解锁'))for text in status):
                 continue

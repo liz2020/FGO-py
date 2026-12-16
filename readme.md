@@ -122,6 +122,16 @@ The Web UI's **自动过幕间物语** task clears unlocked, unfinished interlud
 the CN client. It enters through Terminal -> Chaldea Gate -> Interlude, follows
 **前往故事的舞台**, and returns through **前往幕间物语** after each segment.
 Story skipping, formation and battles reuse the existing auto-battle runner.
+The Web UI also provides **自动过强化任务** (`auto_rank_up`), for CN
+Terminal -> Chaldea Gate -> **强化任务** quests, not servant EXP/material
+enhancement. It scans from the top, skips locked/completed rows, completes
+each available quest segment through the shared support/formation/battle flow,
+and stops when the whole list has no available quests. It can also be a loop
+child. Support-name preferences and the master-skill setting are captured
+from Auto Battle Settings; forced NPC supports still take priority. AP
+shortage, defeat, navigation timeout and stalled progress stop the task without
+consuming apples. Refresh the Web UI and restart the FGO-py instance after
+updating to register the new task type and detection asset.
 The Auto Battle Settings checkbox **自动使用御主技能** controls battle-time
 Mystic Code skills for automatic battles, main-story loop battles and interludes.
 It is on by default and captured when a task is added; explicitly disabling it

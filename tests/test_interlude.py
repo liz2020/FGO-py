@@ -20,6 +20,7 @@ DETECTORS = {
     "_locateInterludeLabel", "isInterludeList", "locateInterludeEntrance",
     "locateInterludeReturn", "locateInterludeStart", "isInterludeListEnd",
     "getInterludeEntries", "locateForcedSupport",
+    "_getServantQuestEntries", "isRankUpList", "locateRankUpEntrance", "getRankUpEntries",
     "_loc", "_isListEnd",
     "locateServantUpdateCloseButton",
     "locateInterludeUnlockCloseButton",
@@ -55,6 +56,8 @@ def detector(ocr):
         INTERLUDELABEL=(label[..., :3], label[..., 3]),
         LISTBAR=(bar[..., :3], bar[..., 3]),
     )
+    rank_up = cv2.imread(str(ROOT / "FGO-py" / "fgoImage" / "cn" / "rankuplabel.png"), cv2.IMREAD_UNCHANGED)
+    d.tmpl.RANKUPLABEL = (rank_up[..., :3], rank_up[..., 3])
     d.im = numpy.zeros((720, 1280, 3), dtype=numpy.uint8)
     d._crop = lambda rect: d.im[rect[1]:rect[3], rect[0]:rect[2]]
     d._ocrText = lambda rect: d.ocr.ocrText(d._crop(rect))
@@ -155,12 +158,13 @@ def screen(**overrides):
         "isStorySkip", "isInterludeList", "isInterludeListEnd", "isQuestListBegin",
         "isMainInterface", "isTerminal", "isBattleContinue",
         "isBattleFinished", "isSpecialDropSuspended", "isSpecialDropRainbowBox",
-        "isLoading",
+        "isLoading", "isRankUpList",
     ):
         getattr(d, method).return_value = False
-    for method in ("locateInterludeStart", "locateInterludeReturn", "locateInterludeEntrance", "locateStorySkipConfirmButton"):
+    for method in ("locateInterludeStart", "locateInterludeReturn", "locateInterludeEntrance", "locateStorySkipConfirmButton", "locateRankUpEntrance"):
         getattr(d, method).return_value = None
     d.getInterludeEntries.return_value = []
+    d.getRankUpEntries.return_value = []
     for method, value in overrides.items():
         getattr(d, method).return_value = value
     return d
@@ -169,7 +173,7 @@ def screen(**overrides):
 @pytest.fixture
 def navigation():
     ticks = count(step=.1)
-    return load_definitions("fgoKernel.py", {"findNextInterlude", "_matchInterludeEntry"}, {
+    return load_definitions("fgoKernel.py", {"findNextInterlude", "findNextRankUpQuest", "_findNextServantQuest", "_matchInterludeEntry"}, {
         "time": SimpleNamespace(monotonic=lambda: next(ticks)),
         "XDetect": SimpleNamespace(region="CN"),
         "schedule": MagicMock(), "fgoDevice": MagicMock(), "Detect": MagicMock(),
@@ -856,7 +860,7 @@ def test_servant_update_requires_matching_message_and_close_label(detector, head
 @pytest.mark.parametrize("locator", ["locateServantUpdateCloseButton", "locateInterludeUnlockCloseButton"])
 def test_consecutive_interlude_notifications_are_closed_before_endpoint_detection(flow, skip_story, locator):
     ticks = count(step=.1)
-    ns = load_definitions("fgoKernel.py", {flow, "_dismissInterludeNotification"}, {
+    ns = load_definitions("fgoKernel.py", {flow, "_dismissInterludeNotification", "_findNextServantQuest"}, {
         "time": SimpleNamespace(time=lambda: next(ticks), monotonic=lambda: next(ticks)),
         "schedule": MagicMock(), "Detect": MagicMock(), "fgoDevice": MagicMock(),
         "logger": MagicMock(), "XDetect": SimpleNamespace(region="CN"),
@@ -883,7 +887,7 @@ def test_consecutive_interlude_notifications_are_closed_before_endpoint_detectio
 @pytest.mark.parametrize("locator", ["locateServantUpdateCloseButton", "locateInterludeUnlockCloseButton"])
 def test_interlude_notification_wait_respects_navigation_timeout(locator):
     ticks = count(step=.1)
-    ns = load_definitions("fgoKernel.py", {"findNextInterlude", "_dismissInterludeNotification"}, {
+    ns = load_definitions("fgoKernel.py", {"findNextInterlude", "_dismissInterludeNotification", "_findNextServantQuest"}, {
         "time": SimpleNamespace(monotonic=lambda: next(ticks)), "schedule": MagicMock(),
         "Detect": MagicMock(), "fgoDevice": MagicMock(), "logger": MagicMock(),
         "XDetect": SimpleNamespace(region="CN"),
